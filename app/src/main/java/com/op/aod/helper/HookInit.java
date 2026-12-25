@@ -141,15 +141,21 @@ public class HookInit implements IXposedHookLoadPackage {
             XposedBridge.log(t);
         }
 
-        // 7. 精准拦截息屏过渡期的锁屏前一秒误唤醒
+        // 7. 拦截全景息屏模式下的通知亮屏，改为触发 AOD 唤醒回调
         try {
             WakeupScreenHelperHook wakeupHook = new WakeupScreenHelperHook(classLoader);
-            XposedHelpers.findAndHookMethod(
+            Class<?> wakeupScreenHelperClass = XposedHelpers.findClass(
                 "com.oplus.systemui.notification.interruption.wakeup.WakeupScreenHelper",
-                classLoader,
-                "powerOnScreen",
-                wakeupHook
+                classLoader
             );
+            for (Class<?>[] params : new Class<?>[][]{{}, {String.class}}) {
+                Method m = XposedHelpers.findMethodExactIfExists(
+                    wakeupScreenHelperClass, "powerOnScreen", (Object[]) params
+                );
+                if (m != null && m.getReturnType() == void.class) {
+                    XposedBridge.hookMethod(m, wakeupHook);
+                }
+            }
         } catch (Throwable t) {
             XposedBridge.log(t);
         }
